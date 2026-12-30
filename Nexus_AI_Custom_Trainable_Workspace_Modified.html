@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus AI - Trainable Multimodal Workspace</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Marked.js for Markdown Rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        },
+                        dark: {
+                            950: '#0a0a0f',
+                            900: '#111118',
+                            800: '#1a1a24',
+                            700: '#262636',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #374151; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #4b5563; }
+
+        /* Markdown Content Styling */
+        .prose pre {
+            background-color: #0d1117;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            overflow-x: auto;
+            border: 1px solid #30363d;
+            margin: 0.75rem 0;
+        }
+        .prose code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.875em;
+            background-color: rgba(255, 255, 255, 0.1);
+            padding: 0.15rem 0.35rem;
+            border-radius: 0.375rem;
+        }
+        .prose pre code {
+            background-color: transparent;
+            padding: 0;
+        }
+        .prose p { margin-bottom: 0.75rem; }
+        .prose p:last-child { margin-bottom: 0; }
+        .prose ul, .prose ol { margin-left: 1.5rem; margin-bottom: 0.75rem; list-style-type: disc; }
+        .prose ol { list-style-type: decimal; }
+        .prose h1, .prose h2, .prose h3 { font-weight: 600; margin-top: 1rem; margin-bottom: 0.5rem; }
+
+        /* Typing Indicator Animation */
+        .typing-dot {
+            animation: typing 1.4s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typing {
+            0%, 80%, 100% { transform: scale(0); opacity: 0.4; }
+            40% { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="bg-dark-950 text-gray-100 h-screen flex overflow-hidden selection:bg-brand-500 selection:text-white">
+
+    <!-- Mobile Sidebar Overlay -->
+    <div id="sidebarOverlay" class="fixed inset-0 bg-black/60 z-30 hidden lg:hidden backdrop-blur-sm" onclick="toggleSidebar()"></div>
+
+    <!-- Sidebar: Knowledge Base & Training -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-80 bg-dark-900 border-r border-gray-800/80 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out">
+        <!-- Brand Header -->
+        <div class="p-4 border-b border-gray-800/80 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-purple-600 flex items-center justify-center shadow-lg shadow-brand-500/20">
+                    <i class="fa-solid fa-brain text-white text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight tracking-tight">Nexus AI</h1>
+                    <p class="text-xs text-gray-400">Trainable Multimodal Core</p>
+                </div>
+            </div>
+            <button onclick="toggleSidebar()" class="lg:hidden p-2 text-gray-400 hover:text-white rounded-lg hover:bg-dark-800">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <!-- Tabs: Knowledge Base vs Persona -->
+        <div class="flex border-b border-gray-800/80 text-sm font-medium">
+            <button id="tabKnowledge" onclick="switchTab('knowledge')" class="flex-1 py-3 text-brand-500 border-b-2 border-brand-500 bg-dark-800/40 transition-colors">
+                <i class="fa-solid fa-database mr-1.5"></i> Vault
+            </button>
+            <button id="tabTraining" onclick="switchTab('training')" class="flex-1 py-3 text-gray-400 hover:text-gray-200 transition-colors">
+                <i class="fa-solid fa-sliders mr-1.5"></i> Train AI
+            </button>
+        </div>
+
+        <!-- Vault / Knowledge Base Content -->
+        <div id="panelKnowledge" class="flex-1 flex flex-col overflow-hidden">
+            <!-- Storage Quota Bar (1 GB Target) -->
+            <div class="p-4 border-b border-gray-800/60 bg-dark-800/20">
+                <div class="flex justify-between items-center text-xs mb-1.5">
+                    <span class="text-gray-400 font-medium">Local Vault Storage</span>
+                    <span id="storageText" class="text-gray-300 font-semibold">0 MB / 1.00 GB</span>
+                </div>
+                <div class="w-full h-2 bg-dark-700 rounded-full overflow-hidden">
+                    <div id="storageBar" class="h-full bg-gradient-to-r from-brand-500 to-purple-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <p class="text-[11px] text-gray-500 mt-1.5">Files are saved locally in your browser's IndexedDB.</p>
+            </div>
+
+            <!-- Add to Vault Button -->
+            <div class="p-3">
+                <label class="flex items-center justify-center w-full py-2.5 px-4 bg-brand-600 hover:bg-brand-500 text-white text-sm font-medium rounded-xl cursor-pointer transition-colors shadow-lg shadow-brand-600/20">
+                    <i class="fa-solid fa-cloud-arrow-up mr-2"></i> Upload to Vault
+                    <input type="file" id="vaultFileInput" multiple class="hidden" onchange="handleVaultUpload(event)">
+                </label>
+            </div>
+
+            <!-- Stored Files List -->
+            <div class="flex-1 overflow-y-auto px-3 pb-4 space-y-2" id="vaultList">
+                <!-- Populated dynamically via JS -->
+                <div class="text-center py-10 text-gray-500 text-sm">
+                    <i class="fa-regular fa-folder-open text-3xl mb-2 opacity-50"></i>
+                    <p>Your Knowledge Vault is empty.</p>
+                    <p class="text-xs mt-1">Upload images, videos, or text files to train your AI.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- AI Training / System Instructions Panel -->
+        <div id="panelTraining" class="flex-1 flex-col overflow-y-auto p-4 space-y-4 hidden">
+            <div>
+                <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-2">AI Persona & Name</label>
+                <input type="text" id="aiNameInput" value="Nexus" class="w-full bg-dark-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-brand-500 transition-colors" placeholder="e.g., Jarvis, Assistant">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-2">Core Training Instructions</label>
+                <p class="text-xs text-gray-400 mb-2">Teach your AI how to behave, what tone to use, and custom facts it must always remember.</p>
+                <textarea id="systemPromptInput" rows="10" class="w-full bg-dark-800 border border-gray-700 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-brand-500 transition-colors resize-none" placeholder="Example: You are an expert software engineer and video analyst. Always give concise answers with code examples..."></textarea>
+            </div>
+
+            <button onclick="saveTrainingSettings()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium rounded-xl transition-colors shadow-lg shadow-emerald-600/20">
+                <i class="fa-solid fa-floppy-disk mr-2"></i> Save Training Data
+            </button>
+
+            <div class="pt-4 border-t border-gray-800/80">
+                <button onclick="clearChatHistory()" class="w-full py-2 bg-dark-800 hover:bg-red-900/40 text-red-400 border border-red-900/30 text-sm font-medium rounded-xl transition-colors">
+                    <i class="fa-solid fa-trash-can mr-2"></i> Clear Chat History
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Chat Area -->
+    <main class="flex-1 flex flex-col h-full relative bg-dark-950">
+        <!-- Top Header -->
+        <header class="h-16 border-b border-gray-800/80 px-4 lg:px-6 flex items-center justify-between bg-dark-900/60 backdrop-blur-md z-10">
+            <div class="flex items-center space-x-3">
+                <button onclick="toggleSidebar()" class="lg:hidden p-2 text-gray-400 hover:text-white rounded-lg hover:bg-dark-800">
+                    <i class="fa-solid fa-bars text-lg"></i>
+                </button>
+                <div>
+                    <h2 id="headerAiName" class="font-semibold text-base text-white">Nexus AI</h2>
+                    <div class="flex items-center space-x-1.5 text-xs text-emerald-400">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span>Ready &bull; Multimodal Active</span>
+                    </div>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <!-- Model Selector -->
+                <select id="modelSelect" onchange="saveModelAndMode()" class="bg-dark-800 border border-gray-700/80 text-gray-200 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-brand-500 transition-colors cursor-pointer" title="Select AI Model">
+                    <option value="gemini-3-flash-preview">Umbra</option>
+                    <option value="gemini-2.5-flash">Snake</option>
+                    <option value="gemini-2.5-pro">Luna</option>
+                </select>
+                <!-- Mode Selector -->
+                <select id="modeSelect" onchange="saveModelAndMode()" class="bg-dark-800 border border-gray-700/80 text-gray-200 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-brand-500 transition-colors cursor-pointer" title="Select AI Mode">
+                    <option value="balanced">Balanced</option>
+                    <option value="coder">Coder</option>
+                    <option value="creative">Creative</option>
+                    <option value="concise">Concise</option>
+                    <option value="analyst">Analyst</option>
+                </select>
+                <span id="activeVaultCount" class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-brand-500/10 text-brand-400 border border-brand-500/20">
+                    <i class="fa-solid fa-link mr-1.5"></i> 0 Vault Files Active
+                </span>
+            </div>
+        </header>
+
+        <!-- Messages Container -->
+        <div id="chatContainer" class="flex-1 overflow-y-auto p-4 lg:p-6 space-y-6">
+            <!-- Welcome Message -->
+            <div class="flex items-start space-x-3 max-w-4xl mx-auto">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-500 to-purple-600 flex items-center justify-center shrink-0 mt-1">
+                    <i class="fa-solid fa-brain text-white text-xs"></i>
+                </div>
+                <div class="bg-dark-800/80 border border-gray-700/60 rounded-2xl rounded-tl-sm px-5 py-4 text-sm text-gray-200 leading-relaxed shadow-sm">
+                    <p class="font-semibold text-white mb-1">Welcome to Nexus AI!</p>
+                    <p>I am your customizable, multimodal AI workspace. You can:</p>
+                    <ul class="list-disc ml-5 mt-2 space-y-1 text-gray-300">
+                        <li><strong>Train Me:</strong> Open the <em>Train AI</em> tab to customize my instructions, persona, and rules.</li>
+                        <li><strong>Build Your 1GB Vault:</strong> Upload images, videos, and documents to the <em>Vault</em>. They are stored locally in your browser so I can reference them.</li>
+                        <li><strong>Attach Media:</strong> Use the paperclip below to send images, videos, or text files directly in chat for instant analysis.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pending Attachments Preview Bar -->
+        <div id="attachmentPreviewBar" class="hidden px-4 lg:px-6 py-2 bg-dark-900 border-t border-gray-800/80">
+            <div class="max-w-4xl mx-auto flex items-center space-x-3 overflow-x-auto pb-1" id="attachmentPreviewList"></div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="p-4 lg:px-6 bg-dark-950 border-t border-gray-800/80">
+            <div class="max-w-4xl mx-auto">
+                <div class="relative flex items-end bg-dark-800 border border-gray-700/80 rounded-2xl shadow-lg focus-within:border-brand-500/80 focus-within:ring-1 focus-within:ring-brand-500/50 transition-all">
+                    <!-- Attachment Button -->
+                    <label class="p-3.5 text-gray-400 hover:text-white cursor-pointer transition-colors" title="Attach Any File, Image, or Video">
+                        <i class="fa-solid fa-paperclip text-lg"></i>
+                        <input type="file" id="chatFileInput" multiple class="hidden" onchange="handleChatAttachment(event)">
+                    </label>
+
+                    <!-- Textarea -->
+                    <textarea id="chatInput" rows="1" class="flex-1 bg-transparent text-white placeholder-gray-400 text-sm py-3.5 px-2 focus:outline-none resize-none max-h-40" placeholder="Ask anything, analyze attached media, or reference your Vault..." onkeydown="handleKeyDown(event)" oninput="autoResizeTextarea(this)"></textarea>
+
+                    <!-- Send Button -->
+                    <button id="sendBtn" onclick="sendMessage()" class="m-2 p-2.5 bg-brand-600 hover:bg-brand-500 text-white rounded-xl transition-colors shadow-md disabled:opacity-50 disabled:cursor-not-allowed">
+                        <i class="fa-solid fa-paper-plane text-sm"></i>
+                    </button>
+                </div>
+                <p class="text-center text-[11px] text-gray-500 mt-2">Powered by Gemini &bull; Vault files are stored privately on your device.</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+
+    <script>
+        // ==========================================
+        // 1. CONFIGURATION & STATE
+        // ==========================================
+        const apiKey = ""; // Provided automatically by runtime
+        const MAX_VAULT_BYTES = 1024 * 1024 * 1024; // 1 GB limit display
+        const DB_NAME = "NexusAIVaultDB";
+        const DB_VERSION = 1;
+        const STORE_NAME = "files";
+
+        let db = null;
+        let vaultFiles = []; // Metadata + references
+        let pendingAttachments = []; // Files attached to the next message
+        let chatHistory = []; // Conversation history for context
+
+        // Global safety net so uncaught errors never crash the app silently
+        window.addEventListener("error", (event) => {
+            console.error("Caught global error:", event.error || event.message);
+            try { showToast("Something went wrong: " + (event.message || "Error"), "error"); } catch (_) {}
+        });
+        window.addEventListener("unhandledrejection", (event) => {
+            console.error("Caught unhandled rejection:", event.reason);
+            try { showToast("Request error: " + (event.reason?.message || event.reason || "Error"), "error"); } catch (_) {}
+        });
+
+        // Safe UUID fallback for browsers/contexts where crypto.randomUUID may be unavailable
+        function makeId() {
+            if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+                return crypto.randomUUID();
+            }
+            return "id-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+        }
+
+        // ==========================================
+        // 2. INDEXEDDB (1GB LOCAL VAULT STORAGE)
+        // ==========================================
+        function initDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+                request.onerror = () => reject("Failed to open IndexedDB");
+                request.onsuccess = (e) => {
+                    db = e.target.result;
+                    loadVaultFiles();
+                    resolve(db);
+                };
+                request.onupgradeneeded = (e) => {
+                    const database = e.target.result;
+                    if (!database.objectStoreNames.contains(STORE_NAME)) {
+                        database.createObjectStore(STORE_NAME, { keyPath: "id" });
+                    }
+                };
+            });
+        }
+
+        function saveFileToDB(fileRecord) {
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, "readwrite");
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.put(fileRecord);
+                req.onsuccess = () => resolve();
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        function deleteFileFromDB(id) {
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, "readwrite");
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.delete(id);
+                req.onsuccess = () => resolve();
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        function loadVaultFiles() {
+            if (!db) return;
+            const tx = db.transaction(STORE_NAME, "readonly");
+            const store = tx.objectStore(STORE_NAME);
+            const req = store.getAll();
+            req.onsuccess = () => {
+                vaultFiles = req.result || [];
+                renderVaultUI();
+            };
+        }
+
+        // ==========================================
+        // 3. UI HELPERS & NOTIFICATIONS
+        // ==========================================
+        function showToast(message, type = "info") {
+            const container = document.getElementById("toastContainer");
+            const toast = document.createElement("div");
+            const colors = {
+                info: "bg-dark-800 border-brand-500/50 text-white",
+                success: "bg-emerald-900/90 border-emerald-500/50 text-emerald-100",
+                error: "bg-red-900/90 border-red-500/50 text-red-100"
+            };
+            toast.className = `px-4 py-3 rounded-xl border shadow-xl text-sm flex items-center space-x-2 pointer-events-auto transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i class="fa-solid ${type === 'success' ? 'fa-circle-check' : type === 'error' ? 'fa-triangle-exclamation' : 'fa-circle-info'}"></i><span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove("translate-y-2", "opacity-0");
+            });
+            setTimeout(() => {
+                toast.classList.add("opacity-0", "translate-y-2");
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return "0 B";
+            const k = 1024;
+            const sizes = ["B", "KB", "MB", "GB"];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById("sidebar");
+            const overlay = document.getElementById("sidebarOverlay");
+            sidebar.classList.toggle("-translate-x-full");
+            overlay.classList.toggle("hidden");
+        }
+
+        function switchTab(tab) {
+            const isKnowledge = tab === "knowledge";
+            document.getElementById("panelKnowledge").classList.toggle("hidden", !isKnowledge);
+            document.getElementById("panelKnowledge").classList.toggle("flex", isKnowledge);
+            document.getElementById("panelTraining").classList.toggle("hidden", isKnowledge);
+            document.getElementById("panelTraining").classList.toggle("flex", !isKnowledge);
+
+            const tabK = document.getElementById("tabKnowledge");
+            const tabT = document.getElementById("tabTraining");
+            if (isKnowledge) {
+                tabK.className = "flex-1 py-3 text-brand-500 border-b-2 border-brand-500 bg-dark-800/40 transition-colors";
+                tabT.className = "flex-1 py-3 text-gray-400 hover:text-gray-200 transition-colors";
+            } else {
+                tabT.className = "flex-1 py-3 text-brand-500 border-b-2 border-brand-500 bg-dark-800/40 transition-colors";
+                tabK.className = "flex-1 py-3 text-gray-400 hover:text-gray-200 transition-colors";
+            }
+        }
+
+        function autoResizeTextarea(el) {
+            el.style.height = "auto";
+            el.style.height = Math.min(el.scrollHeight, 160) + "px";
+        }
+
+        function handleKeyDown(e) {
+            if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        }
+
+        // ==========================================
+        // 4. VAULT UPLOAD & MANAGEMENT
+        // ==========================================
+        async function handleVaultUpload(event) {
+            const files = Array.from(event.target.files);
+            if (!files.length) return;
+
+            for (const file of files) {
+                try {
+                    const isText = file.type.startsWith("text/") || /\.(txt|md|json|csv|js|py|html|css)$/i.test(file.name);
+                    let content = null;
+
+                    if (isText) {
+                        content = await file.text();
+                    }
+
+                    const record = {
+                        id: makeId(),
+                        name: file.name,
+                        type: file.type || "application/octet-stream",
+                        size: file.size,
+                        addedAt: Date.now(),
+                        isText: isText,
+                        textContent: content,
+                        blob: file // IndexedDB natively stores large Blobs/Files efficiently
+                    };
+
+                    await saveFileToDB(record);
+                    vaultFiles.push(record);
+                    showToast(`Saved "${file.name}" to Vault`, "success");
+                } catch (err) {
+                    console.error(err);
+                    showToast(`Failed to save "${file.name}"`, "error");
+                }
+            }
+            event.target.value = "";
+            renderVaultUI();
+        }
+
+        async function removeVaultFile(id) {
+            try {
+                await deleteFileFromDB(id);
+                vaultFiles = vaultFiles.filter(f => f.id !== id);
+                renderVaultUI();
+                showToast("File removed from Vault", "info");
+            } catch (err) {
+                showToast("Could not remove file", "error");
+            }
+        }
+
+        function attachVaultFileToChat(id) {
+            const fileRecord = vaultFiles.find(f => f.id === id);
+            if (!fileRecord) return;
+            if (pendingAttachments.some(a => a.id === fileRecord.id)) {
+                showToast("File already attached to message", "info");
+                return;
+            }
+            pendingAttachments.push({
+                id: fileRecord.id,
+                name: fileRecord.name,
+                type: fileRecord.type,
+                size: fileRecord.size,
+                file: fileRecord.blob
+            });
+            renderAttachmentsPreview();
+            showToast(`Attached "${fileRecord.name}" to chat`, "success");
+        }
+
+        function renderVaultUI() {
+            const totalSize = vaultFiles.reduce((sum, f) => sum + (f.size || 0), 0);
+            const pct = Math.min((totalSize / MAX_VAULT_BYTES) * 100, 100);
+            document.getElementById("storageText").textContent = `${formatBytes(totalSize)} / 1.00 GB`;
+            document.getElementById("storageBar").style.width = `${Math.max(pct, totalSize > 0 ? 1 : 0)}%`;
+            document.getElementById("activeVaultCount").innerHTML = `<i class="fa-solid fa-link mr-1.5"></i> ${vaultFiles.length} Vault File${vaultFiles.length === 1 ? '' : 's'}`;
+
+            const listEl = document.getElementById("vaultList");
+            if (vaultFiles.length === 0) {
+                listEl.innerHTML = `
+                    <div class="text-center py-10 text-gray-500 text-sm">
+                        <i class="fa-regular fa-folder-open text-3xl mb-2 opacity-50"></i>
+                        <p>Your Knowledge Vault is empty.</p>
+                        <p class="text-xs mt-1">Upload images, videos, or text files to train your AI.</p>
+                    </div>`;
+                return;
+            }
+
+            listEl.innerHTML = vaultFiles.map(f => {
+                let icon = "fa-file-lines text-blue-400";
+                if (f.type.startsWith("image/")) icon = "fa-image text-purple-400";
+                else if (f.type.startsWith("video/")) icon = "fa-film text-pink-400";
+                return `
+                <div class="group bg-dark-800/70 hover:bg-dark-800 border border-gray-800 rounded-xl p-2.5 flex items-center justify-between transition-colors">
+                    <div class="flex items-center space-x-2.5 min-w-0">
+                        <div class="w-8 h-8 rounded-lg bg-dark-900 flex items-center justify-center shrink-0">
+                            <i class="fa-solid ${icon} text-sm"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-xs font-medium text-gray-200 truncate" title="${f.name}">${f.name}</p>
+                            <p class="text-[11px] text-gray-500">${formatBytes(f.size)}${f.isText ? ' &bull; Trained Text' : ''}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-1 shrink-0">
+                        <button onclick="attachVaultFileToChat('${f.id}')" title="Attach to Chat" class="p-1.5 text-gray-400 hover:text-brand-400 rounded-lg hover:bg-dark-700 transition-colors">
+                            <i class="fa-solid fa-paper-plane text-xs"></i>
+                        </button>
+                        <button onclick="removeVaultFile('${f.id}')" title="Delete" class="p-1.5 text-gray-400 hover:text-red-400 rounded-lg hover:bg-dark-700 transition-colors">
+                            <i class="fa-solid fa-trash text-xs"></i>
+                        </button>
+                    </div>
+                </div>`;
+            }).join("");
+        }
+
+        // ==========================================
+        // 5. TRAINING SETTINGS (LOCALSTORAGE)
+        // ==========================================
+        function loadTrainingSettings() {
+            const savedName = localStorage.getItem("nexus_ai_name") || "Nexus";
+            const savedPrompt = localStorage.getItem("nexus_system_prompt") || "You are Nexus, a brilliant, helpful, and multimodal AI assistant. Always answer accurately using the user's training knowledge base and attached media.";
+            document.getElementById("aiNameInput").value = savedName;
+            document.getElementById("headerAiName").textContent = savedName + " AI";
+            document.getElementById("systemPromptInput").value = savedPrompt;
+
+            const savedModel = localStorage.getItem("nexus_model") || "gemini-3-flash-preview";
+            const savedMode = localStorage.getItem("nexus_mode") || "balanced";
+            const modelEl = document.getElementById("modelSelect");
+            const modeEl = document.getElementById("modeSelect");
+            if (modelEl) modelEl.value = savedModel;
+            if (modeEl) modeEl.value = savedMode;
+        }
+
+        function saveModelAndMode() {
+            const modelEl = document.getElementById("modelSelect");
+            const modeEl = document.getElementById("modeSelect");
+            if (modelEl) localStorage.setItem("nexus_model", modelEl.value);
+            if (modeEl) localStorage.setItem("nexus_mode", modeEl.value);
+            showToast(`Switched to ${modelEl?.selectedOptions[0]?.text || 'Model'} (${modeEl?.selectedOptions[0]?.text || 'Mode'})`, "info");
+        }
+
+        function getModeInstruction(mode) {
+            const modes = {
+                balanced: "Provide clear, helpful, well-structured answers.",
+                coder: "Act as a senior software engineer. Prioritize clean, complete, well-commented code and technical precision.",
+                creative: "Think imaginatively and expressively. Offer vivid, original, and engaging responses.",
+                concise: "Be extremely brief and direct. Give only the essential answer with no fluff.",
+                analyst: "Break down problems step by step with deep reasoning, pros/cons, and structured analysis."
+            };
+            return modes[mode] || modes.balanced;
+        }
+
+        function saveTrainingSettings() {
+            const name = document.getElementById("aiNameInput").value.trim() || "Nexus";
+            const prompt = document.getElementById("systemPromptInput").value.trim();
+            localStorage.setItem("nexus_ai_name", name);
+            localStorage.setItem("nexus_system_prompt", prompt);
+            document.getElementById("headerAiName").textContent = name + " AI";
+            showToast("Training settings saved!", "success");
+        }
+
+        function clearChatHistory() {
+            chatHistory = [];
+            document.getElementById("chatContainer").innerHTML = "";
+            showToast("Chat history cleared", "info");
+        }
+
+        // ==========================================
+        // 6. CHAT ATTACHMENTS
+        // ==========================================
+        function handleChatAttachment(event) {
+            const files = Array.from(event.target.files);
+            for (const file of files) {
+                pendingAttachments.push({
+                    id: makeId(),
+                    name: file.name,
+                    type: file.type || "application/octet-stream",
+                    size: file.size,
+                    file: file
+                });
+            }
+            event.target.value = "";
+            renderAttachmentsPreview();
+        }
+
+        function removePendingAttachment(id) {
+            pendingAttachments = pendingAttachments.filter(a => a.id !== id);
+            renderAttachmentsPreview();
+        }
+
+        function renderAttachmentsPreview() {
+            const bar = document.getElementById("attachmentPreviewBar");
+            const list = document.getElementById("attachmentPreviewList");
+            if (pendingAttachments.length === 0) {
+                bar.classList.add("hidden");
+                return;
+            }
+            bar.classList.remove("hidden");
+            list.innerHTML = pendingAttachments.map(a => `
+                <div class="flex items-center space-x-2 bg-dark-800 border border-gray-700 rounded-xl px-3 py-1.5 text-xs shrink-0">
+                    <i class="fa-solid ${a.type.startsWith('image/') ? 'fa-image text-purple-400' : a.type.startsWith('video/') ? 'fa-film text-pink-400' : 'fa-file text-blue-400'}"></i>
+                    <span class="max-w-[140px] truncate text-gray-200">${a.name}</span>
+                    <button onclick="removePendingAttachment('${a.id}')" class="text-gray-400 hover:text-red-400 ml-1"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+            `).join("");
+        }
+
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const result = reader.result.split(",")[1];
+                    resolve(result);
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // ==========================================
+        // 7. GEMINI API INTEGRATION & MESSAGING
+        // ==========================================
+        async function sendMessage() {
+            const inputEl = document.getElementById("chatInput");
+            const text = inputEl.value.trim();
+            if (!text && pendingAttachments.length === 0) return;
+
+            const attachmentsToSend = [...pendingAttachments];
+            pendingAttachments = [];
+            renderAttachmentsPreview();
+            inputEl.value = "";
+            inputEl.style.height = "auto";
+
+            // Render user message in UI
+            appendMessageUI("user", text, attachmentsToSend);
+
+            // Disable send button & show typing indicator
+            const sendBtn = document.getElementById("sendBtn");
+            sendBtn.disabled = true;
+            const typingId = appendTypingIndicator();
+
+            try {
+                // Build parts for Gemini API
+                const userParts = [];
+                if (text) {
+                    userParts.push({ text });
+                }
+
+                // Process attached files (Images, Videos, Text)
+                for (const att of attachmentsToSend) {
+                    if (att.type.startsWith("image/") || att.type.startsWith("video/")) {
+                        // Limit inlineData payload size for browser stability
+                        if (att.size > 15 * 1024 * 1024) {
+                            userParts.push({ text: `[User attached large media file: ${att.name} (${formatBytes(att.size)}). Note: Media over 15MB is stored in Vault but cannot be sent inline via browser REST.]` });
+                        } else {
+                            const b64 = await fileToBase64(att.file);
+                            userParts.push({
+                                inlineData: {
+                                    mimeType: att.type,
+                                    data: b64
+                                }
+                            });
+                        }
+                    } else {
+                        const fileText = await att.file.text();
+                        userParts.push({ text: `\n--- Attached File: ${att.name} ---\n${fileText.slice(0, 30000)}\n--- End File ---\n` });
+                    }
+                }
+
+                // Add to chat history
+                chatHistory.push({ role: "user", parts: userParts });
+
+                // Build System Instruction including Vault text files for RAG-style training
+                let systemPrompt = document.getElementById("systemPromptInput").value.trim();
+                const selectedMode = document.getElementById("modeSelect")?.value || "balanced";
+                const selectedModel = document.getElementById("modelSelect")?.value || "gemini-3-flash-preview";
+                systemPrompt += `\n\n=== RESPONSE MODE: ${selectedMode.toUpperCase()} ===\n${getModeInstruction(selectedMode)}`;
+
+                const textVaultFiles = vaultFiles.filter(f => f.isText && f.textContent);
+                if (textVaultFiles.length > 0) {
+                    systemPrompt += "\n\n=== KNOWLEDGE BASE (USER TRAINED FILES) ===\n";
+                    for (const vf of textVaultFiles.slice(0, 10)) {
+                        systemPrompt += `\n[Document: ${vf.name}]\n${vf.textContent.slice(0, 5000)}\n`;
+                    }
+                }
+
+                const payload = {
+                    contents: chatHistory,
+                    systemInstruction: {
+                        parts: [{ text: systemPrompt }]
+                    }
+                };
+
+                // Try selected model first, automatically fall back to gemini-3-flash-preview if unavailable
+                let response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent?key=${apiKey}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok && selectedModel !== "gemini-3-flash-preview") {
+                    response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(payload)
+                    });
+                }
+
+                if (!response.ok) {
+                    const errBody = await response.text().catch(() => "");
+                    throw new Error(`API Error ${response.status}${errBody ? ': ' + errBody.slice(0, 120) : ''}`);
+                }
+
+                const result = await response.json();
+                const replyText = result.candidates?.[0]?.content?.parts?.[0]?.text || "I didn't receive a valid response. Please try again.";
+
+                // Add AI reply to history
+                chatHistory.push({ role: "model", parts: [{ text: replyText }] });
+
+                removeTypingIndicator(typingId);
+                appendMessageUI("model", replyText);
+            } catch (err) {
+                console.error(err);
+                // Remove the failed user turn so chatHistory stays valid for retries
+                if (chatHistory.length > 0 && chatHistory[chatHistory.length - 1].role === "user") {
+                    chatHistory.pop();
+                }
+                removeTypingIndicator(typingId);
+                appendMessageUI("model", `**Error:** Unable to reach the AI core (${err.message || "Unknown error"}). Please try again or switch models.`);
+            } finally {
+                sendBtn.disabled = false;
+            }
+        }
+
+        function appendMessageUI(role, text, attachments = []) {
+            const container = document.getElementById("chatContainer");
+            const wrapper = document.createElement("div");
+            wrapper.className = `flex items-start space-x-3 max-w-4xl mx-auto ${role === "user" ? "flex-row-reverse space-x-reverse" : ""}`;
+
+            const avatar = role === "user"
+                ? `<div class="w-8 h-8 rounded-lg bg-dark-700 border border-gray-600 flex items-center justify-center shrink-0 mt-1"><i class="fa-solid fa-user text-gray-200 text-xs"></i></div>`
+                : `<div class="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-500 to-purple-600 flex items-center justify-center shrink-0 mt-1"><i class="fa-solid fa-brain text-white text-xs"></i></div>`;
+
+            let attHtml = "";
+            if (attachments && attachments.length > 0) {
+                attHtml = `<div class="flex flex-wrap gap-2 mb-2">` + attachments.map(a => `
+                    <div class="flex items-center space-x-1.5 bg-black/20 border border-white/10 rounded-lg px-2.5 py-1 text-xs">
+                        <i class="fa-solid ${a.type.startsWith('image/') ? 'fa-image text-purple-300' : a.type.startsWith('video/') ? 'fa-film text-pink-300' : 'fa-file text-blue-300'}"></i>
+                        <span class="max-w-[160px] truncate">${escapeHtml(a.name)}</span>
+                    </div>
+                `).join("") + `</div>`;
+            }
+
+            let renderedContent = "";
+            if (role === "model") {
+                try {
+                    renderedContent = (typeof marked !== "undefined" && marked.parse)
+                        ? marked.parse(String(text || ""))
+                        : `<p class="whitespace-pre-wrap">${escapeHtml(String(text || ""))}</p>`;
+                } catch (e) {
+                    renderedContent = `<p class="whitespace-pre-wrap">${escapeHtml(String(text || ""))}</p>`;
+                }
+            } else {
+                renderedContent = `<p class="whitespace-pre-wrap">${escapeHtml(String(text || ""))}</p>`;
+            }
+            const bubbleClass = role === "user"
+                ? "bg-brand-600 text-white rounded-2xl rounded-tr-sm px-4 py-3 text-sm shadow-md"
+                : "bg-dark-800/80 border border-gray-700/60 text-gray-200 rounded-2xl rounded-tl-sm px-5 py-4 text-sm prose prose-invert max-w-none shadow-sm";
+
+            wrapper.innerHTML = `${avatar}<div class="${bubbleClass} max-w-[85%] overflow-hidden">${attHtml}${renderedContent}</div>`;
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function appendTypingIndicator() {
+            const id = "typing-" + Date.now();
+            const container = document.getElementById("chatContainer");
+            const el = document.createElement("div");
+            el.id = id;
+            el.className = "flex items-start space-x-3 max-w-4xl mx-auto";
+            el.innerHTML = `
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-500 to-purple-600 flex items-center justify-center shrink-0 mt-1">
+                    <i class="fa-solid fa-brain text-white text-xs"></i>
+                </div>
+                <div class="bg-dark-800/80 border border-gray-700/60 rounded-2xl rounded-tl-sm px-4 py-3 flex items-center space-x-1.5">
+                    <div class="w-2 h-2 bg-brand-400 rounded-full typing-dot"></div>
+                    <div class="w-2 h-2 bg-brand-400 rounded-full typing-dot"></div>
+                    <div class="w-2 h-2 bg-brand-400 rounded-full typing-dot"></div>
+                </div>`;
+            container.appendChild(el);
+            container.scrollTop = container.scrollHeight;
+            return id;
+        }
+
+        function removeTypingIndicator(id) {
+            const el = document.getElementById(id);
+            if (el) el.remove();
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        // ==========================================
+        // 8. INITIALIZATION
+        // ==========================================
+        function setupDragAndDrop() {
+            const chatMain = document.querySelector("main");
+            if (!chatMain) return;
+
+            ["dragenter", "dragover"].forEach(evtName => {
+                chatMain.addEventListener(evtName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    chatMain.classList.add("ring-2", "ring-brand-500", "ring-inset");
+                });
+            });
+
+            ["dragleave", "drop"].forEach(evtName => {
+                chatMain.addEventListener(evtName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    chatMain.classList.remove("ring-2", "ring-brand-500", "ring-inset");
+                });
+            });
+
+            chatMain.addEventListener("drop", (e) => {
+                const files = Array.from(e.dataTransfer.files || []);
+                if (!files.length) return;
+                for (const file of files) {
+                    pendingAttachments.push({
+                        id: makeId(),
+                        name: file.name,
+                        type: file.type || "application/octet-stream",
+                        size: file.size,
+                        file: file
+                    });
+                }
+                renderAttachmentsPreview();
+                showToast(`Attached ${files.length} file${files.length > 1 ? "s" : ""} to chat`, "success");
+            });
+        }
+
+        window.onload = async function() {
+            loadTrainingSettings();
+            setupDragAndDrop();
+            try {
+                await initDB();
+            } catch (e) {
+                console.error(e);
+                showToast("IndexedDB unavailable in this browser context", "error");
+            }
+        };
+    </script>
+</body>
+</html>
